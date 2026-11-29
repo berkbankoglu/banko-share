@@ -46,6 +46,11 @@ public sealed class PeerNetwork : IDisposable
     public event Action<PeerLink>? LinkDown;
     public event Action<PeerLink, Frame>? FrameReceived;
     public event Action<string>? Paired;
+    /// <summary>
+    /// Traffic with a paired device was held up (a silence, a slow write) or its link failed. Peer id, what
+    /// happened. Raised on a link thread, at most once every few seconds per link.
+    /// </summary>
+    public event Action<string, string>? Trouble;
     /// <summary>Links, discovery results or the pairing offer changed.</summary>
     public event Action? Changed;
 
@@ -336,12 +341,35 @@ public sealed class PeerNetwork : IDisposable
             links[link.PeerId] = link;
         }
         Diag.Write($"Bağlantı kuruldu: {NameOf(link.PeerId)} ({(link.Initiator ? "giden" : "gelen")}, {link.Address}{(link.CertificateId != link.PeerId ? ", şifre ekranı yardımcısı" : "")})");
+        link.Trouble = TroubleReporter();
         link.Start((l, f) => FrameReceived?.Invoke(l, f), OnClosed, initial, l => LinkUp?.Invoke(l));
         replaced?.Close();
         Changed?.Invoke();
     }
 
     private string NameOf(string id) => Directory.Get(id)?.Name ?? id[..8];
+
+    /// <summary>
+    /// One per link: writes a stall or slow write to the log, at most once every 2 seconds, and says how many more
+    /// happened in between, so a flaky network shows up without flooding the log.
+    /// </summary>
+    private Action<PeerLink, string> TroubleReporter()
+    {
+        long last = 0; var skipped = 0;
+        var once = new object();
+        return (link, what) =>
+        {
+            var now = Environment.TickCount64;
+            lock (once)
+            {
+                if (now - last < 2000) { skipped++; return; }
+                last = now;
+                Diag.Write($"Ağ takıldı: {NameOf(link.PeerId)} · {what}{(skipped > 0 ? $" (arada {skipped} kez daha)" : "")}");
+                skipped = 0;
+            }
+            Trouble?.Invoke(link.PeerId, what);
+        };
+    }
 
     private bool Preferred(PeerLink link) =>
         string.CompareOrdinal(link.Initiator ? self.Id : link.PeerId, link.Initiator ? link.PeerId : self.Id) < 0;
@@ -351,8 +379,10 @@ public sealed class PeerNetwork : IDisposable
         bool current;
         lock (gate) { current = links.TryGetValue(link.PeerId, out var c) && c == link; if (current) links.Remove(link.PeerId); }
         if (!current) return;
-        Diag.Write($"Bağlantı kapandı: {NameOf(link.PeerId)}");
+        var reason = link.CloseReason;
+        Diag.Write($"Bağlantı kapandı: {NameOf(link.PeerId)}{(reason != null ? $" ({reason})" : "")}");
         LinkDown?.Invoke(link);
+        if (reason != null) Trouble?.Invoke(link.PeerId, reason);
         Changed?.Invoke();
     }
 

@@ -217,6 +217,13 @@ public sealed class ShareController : IDisposable
         return ids.Length;
     }
 
+    /// <summary>Asks one connected 0.5+ peer for the tail of its log. False when it is not connected or too old.</summary>
+    public bool RequestPeerLog(string id)
+    {
+        lock (gate) if (!Versions.AtLeast(peerVersions.GetValueOrDefault(id), 0, 5)) return false;
+        return network.Send(id, Frame.Empty(FrameType.LogRequest));
+    }
+
     /// <summary>
     /// Steps aside completely, e.g. while an anti-cheat-protected game runs here: the pointer comes home, a peer
     /// controlling us is sent back, incoming control is refused and peers are told not to switch here. The app

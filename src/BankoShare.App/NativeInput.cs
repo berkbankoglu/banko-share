@@ -92,11 +92,19 @@ internal sealed class WindowsPlatform(MonitorInfo[] monitors) : IInputPlatform
 {
     private const uint MouseMove = 0x0001, MouseAbsolute = 0x8000, MouseVirtualDesk = 0x4000;
     private RectI screen = RectI.Union(monitors.Select(m => m.Bounds));
+    private long lastWarp;
     public nint HiderWindow { get; set; }
+
+    /// <summary>When the cursor was last moved by us: SetCursorPos moves it without any hook event.</summary>
+    public long LastWarp => Interlocked.Read(ref lastWarp);
 
     public void UpdateScreen(MonitorInfo[] current) => screen = RectI.Union(current.Select(m => m.Bounds));
 
-    public void WarpCursor(PointI point) => Native.SetCursorPos(point.X, point.Y);
+    public void WarpCursor(PointI point)
+    {
+        Interlocked.Exchange(ref lastWarp, Environment.TickCount64);
+        Native.SetCursorPos(point.X, point.Y);
+    }
 
     public void SetCursorHidden(bool hidden, PointI anchor)
     {
@@ -333,7 +341,10 @@ internal sealed class InputHost : IDisposable
         var moved = cursor.X != lastCursor.X || cursor.Y != lastCursor.Y;
         lastCursor = cursor;
         var now = Environment.TickCount64;
-        if (moved && now - Interlocked.Read(ref lastHookEvent) > 1500 && now - lastReinstall > 10_000 && threadId != 0)
+        // Our own warps move the cursor without a hook event, and so does the pointer on the sign-in, lock or UAC
+        // screen, which our hooks never see: neither means the hook is gone.
+        if (moved && now - Interlocked.Read(ref lastHookEvent) > 1500 && now - platform.LastWarp > 2000 && now - lastReinstall > 10_000 && threadId != 0
+            && InputDesktop.Name() is { } desktop && desktop.Equals("Default", StringComparison.OrdinalIgnoreCase))
         {
             lastReinstall = now;
             Diag.Write("İmleç hareket ediyor ama fare kancasına olay gelmiyor; kancalar yeniden kuruluyor");

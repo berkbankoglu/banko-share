@@ -1,14 +1,14 @@
-## Banko Share 0.6.0: şifre ve kilit ekranında da çalışır
+## Banko Share 0.6.1: bağlantı takılmalarının nedenini yakalama
 
-Hemen almak için **Uygulama → Şimdi kontrol et** seçin.
+Kurulu sürüm bu güncellemeyi kendiliğinden alır. Hemen almak için **Uygulama → Şimdi kontrol et** seçin.
 
-### Yenilikler
+### Değişiklikler
 
-- **Şifre ve kilit ekranı:** **Uygulama** sayfasındaki **Şifre ekranında da çalış** seçeneğini açın. Bilgisayar açılınca, daha oturum açılmadan şifre ekranında da diğer bilgisayarın faresi ve klavyesiyle kullanılabilir; şifrenizi diğer bilgisayardan girersiniz. Kilit ekranında da çalışır.
-  - Açmak için bir kez Windows yönetici onayı gerekir. Bilgisayar açılınca başlayan küçük bir Windows hizmeti kurulur.
-  - Diğer bilgisayarda da Banko Share 0.6 veya üstü olmalı. İki bilgisayar 0.6 ile bir kez bağlandıktan sonra hazırdır.
-  - Masaüstündeyken bu bölüm hiçbir şey yapmaz: fareye ve klavyeye dokunmaz, bağlantı açmaz, oyunlara ve başka programlara bakmaz.
-  - Yönetici onayı (UAC) ekranı güvenlik gereği dahil değildir.
-- **Cihazlar** sayfası, diğer bilgisayar şifre ekranındaysa bunu gösterir. O sırada pano gönderilmez.
+- **Kopma nedeni:** Bağlantı koptuğunda kayıt artık nedenini yazar, ör. "3 sn veri gelmedi" ya da "karşı taraf bağlantıyı kesti".
+- **Takılma kaydı:** İki bilgisayar arasında 0,8 saniyeden uzun veri gelmezse ya da gönderim yavaşlarsa kayda "Ağ takıldı" satırı düşer. İmlecin diğer bilgisayarda takıldığı anlar böylece görünür.
+- **Diğer bilgisayarın kaydı:** Böyle bir takılmadan 15 saniye sonra diğer bilgisayarın kaydı kendiliğinden alınır (en fazla 10 dakikada bir). Kayıt klasörüne `karşı-…-takılma-….log` adıyla yazılır; son beşi tutulur.
+- **Kanca bekçisi:** Banko Share imleci kendisi taşıdığında ya da kilit ekranında imleç oynatıldığında artık boş yere kancaları yeniden kurmaz.
+
+0.6.0'dan beri Banko Share isteğe bağlı olarak şifre ve kilit ekranında da çalışır (**Uygulama** sayfası).
 
 Bu bir geliştirme önizlemesidir. Windows kod imzalama sertifikası henüz yoktur.

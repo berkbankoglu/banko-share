@@ -52,6 +52,10 @@ public partial class MainWindow : Window
     private bool logonBusy;
     private Timer? helperWatch;
     private int followingHelper;
+    /// <summary>Peers asked for their log after a stall; the answer is saved quietly, under its own name.</summary>
+    private readonly HashSet<string> troubleFetch = [];
+    private DateTimeOffset lastTroubleFetch = DateTimeOffset.MinValue;
+    private bool troubleFetchPending;
 
     public MainWindow()
     {
@@ -88,6 +92,7 @@ public partial class MainWindow : Window
             Editor.DeviceDropped += OnDeviceDropped;
             host.Games.Changed += () => Dispatcher.BeginInvoke(ApplyGameMode);
             host.Controller.PeerLogReceived += (id, text) => Dispatcher.BeginInvoke(() => SavePeerLog(id, text));
+            host.Network.Trouble += (id, _) => Dispatcher.BeginInvoke(() => FetchAfterTrouble(id));
             clipboard = new ClipboardSync(host, this);
             clipboard.Status += ShowNotice;
             clipboard.Announce += (title, text) => { if (!host.Suspended) tray.ShowNotice(title, text); };
@@ -335,17 +340,52 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    /// <summary>
+    /// After a stall or a failed link, the other computer's view of the same moment is fetched once it had time to
+    /// write it down (and a dropped link is usually back): at most every ten minutes, without a notice.
+    /// </summary>
+    private void FetchAfterTrouble(string id)
+    {
+        if (host == null || disposed || troubleFetchPending || DateTimeOffset.Now - lastTroubleFetch < TimeSpan.FromMinutes(10)) return;
+        troubleFetchPending = true;
+        var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        wait.Tick += (_, _) =>
+        {
+            wait.Stop();
+            troubleFetchPending = false;
+            if (host == null || disposed) return;
+            if (!host.Controller.RequestPeerLog(id)) { Diag.Write("Takılma sonrası diğer bilgisayarın kaydı istenemedi (bağlı değil ya da 0.5'ten eski)"); return; }
+            lastTroubleFetch = DateTimeOffset.Now;
+            troubleFetch.Add(id);
+        };
+        wait.Start();
+    }
+
     private void SavePeerLog(string id, string text)
     {
         var name = host?.Network.Directory.Get(id)?.Name ?? id[..8];
+        var afterTrouble = troubleFetch.Remove(id);
         try
         {
             var folder = System.IO.Path.GetDirectoryName(Diag.FilePath) ?? System.IO.Path.Combine(ShareHost.SettingsDirectory, "logs");
             var safe = new string([.. name.Select(ch => ClipboardContent.IsSafeName(ch.ToString()) ? ch : '_')]);
-            File.WriteAllText(System.IO.Path.Combine(folder, $"karşı-{safe}.log"), text);
-            ShowNotice($"{name} bilgisayarının kaydı alındı.");
+            if (!afterTrouble)
+            {
+                File.WriteAllText(System.IO.Path.Combine(folder, $"karşı-{safe}.log"), text);
+                ShowNotice($"{name} bilgisayarının kaydı alındı.");
+                return;
+            }
+            var file = $"karşı-{safe}-takılma-{DateTime.Now:yyyyMMdd-HHmmss}.log";
+            File.WriteAllText(System.IO.Path.Combine(folder, file), text);
+            Diag.Write($"Takılma sonrası {name} bilgisayarının kaydı alındı: {file}");
+            // The newest five are enough to compare.
+            foreach (var old in new DirectoryInfo(folder).GetFiles($"karşı-{safe}-takılma-*.log").OrderByDescending(f => f.Name).Skip(5)) old.Delete();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ShowNotice("Kayıt yazılamadı: " + e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (afterTrouble) Diag.Write("Takılma kaydı yazılamadı: " + e.Message);
+            else ShowNotice("Kayıt yazılamadı: " + e.Message);
+        }
     }
 
     private void OpenReceived_Click(object sender, RoutedEventArgs e)

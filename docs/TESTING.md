@@ -1,5 +1,26 @@
 # Doğrulama kayıtları ve kabul testleri
 
+## Ara sıra takılan imleç — 30.11.2026, v0.6.1
+
+Şikâyet: bağlantı ara sıra yavaşlıyor, fare düzgün hareket etmiyor.
+
+BANKOARTS kaydı, 19–30.11 (v0.6.0):
+
+- 27 bağlantı kopması. Bazıları imleç DESKTOP'tayken, geçişten 2–19 sn sonra oldu ve bağlantı 1–4 sn içinde geri geldi. Kopma ancak 3 sn hiç veri gelmeyince olur; yani o anlarda trafik birkaç saniye durdu. Kayıt nedeni yazmıyordu.
+- BANKOARTS 1 Gbps kablolu ağda. Çalışma zamanı sağlıklı (dotnet-counters, 20 sn): GC duraklaması ~0, iş parçacığı havuzu kuyruğu en fazla 2, yönetilen bellek ~10 MB.
+- Kanca bekçisi 106 kez kancaları yeniden kurdu. 93'ü imleç evdeyken, açıklamasızdı ve sabah 07'de toplanıyordu: kilit ekranında oynatılan imleci ve Banko Share'in kendi imleç taşımalarını kanca görmez. İmleç DESKTOP'tayken yalnızca 1 kez oldu; takılmanın nedeni bu değil.
+- BANKOARTS'ta "Yavaş giriş" satırı yok. DESKTOP'un kaydı eskiydi (13.11); karşı tarafın görüşü eksik.
+
+Yapılan (teşhis):
+
+- Kopma nedeni kayda yazılır (okuma zaman aşımı, gönderim zaman aşımı, karşı taraf kapattı/kesti, ağ hatası, kuyruk doldu).
+- 0,8 sn'den uzun veri gelmemesi ve 250 ms'den uzun gönderim "Ağ takıldı" olarak yazılır, bağlantı başına en fazla 2 sn'de bir.
+- Takılma ya da kopmadan 15 sn sonra diğer bilgisayarın kaydı kendiliğinden alınır (10 dakikada bir, son beşi tutulur).
+- Kanca bekçisi kendi imleç taşımalarımızdan sonraki 2 sn'de ve giriş masaüstü `Default` değilken tetiklenmez.
+
+Otomatik: 77 test geçti (1 yeni: 1,3 sn sessizlik takılma olarak bildirilir ama bağlantıyı kapatmaz; kapanan bağlantı nedenini söyler; susan karşı taraf "3 sn veri gelmedi" ile kesilir).
+
+Bekleyen: iki bilgisayar 0.6.1'e geçtikten sonraki ilk takılmada iki tarafın kaydı karşılaştırılacak.
 ## Şifre ve kilit ekranı — 19.11.2026, v0.6.0
 
 Otomatik (76 test, hepsi geçti; 5'i yeni):

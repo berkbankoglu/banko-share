@@ -24,10 +24,30 @@ public sealed class PeerLink
     private readonly SslStream stream;
     private readonly Channel<Frame> outbound = Channel.CreateBounded<Frame>(new BoundedChannelOptions(4096)
     { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+    /// <summary>
+    /// Heartbeats come every 500 ms even while nothing else is sent, so a longer silence means the network or the
+    /// other computer held the traffic up: the pointer stutters there. Shorter stutters cannot be told apart from
+    /// the user simply holding the mouse still.
+    /// </summary>
+    public static readonly TimeSpan StallThreshold = TimeSpan.FromMilliseconds(800);
+    /// <summary>A write that takes this long means the other side or the network is not taking data.</summary>
+    public static readonly TimeSpan SlowWrite = TimeSpan.FromMilliseconds(250);
+
     private readonly CancellationTokenSource life = new();
     private Action<PeerLink, Frame>? onFrame;
     private Action<PeerLink>? onClosed;
     private int closed;
+    private long lastReceived = Environment.TickCount64;
+    private string? closeReason;
+
+    /// <summary>
+    /// Raised on a link thread when traffic was held up: nothing arrived for a while, or a write took long. The
+    /// text says what and how long. Set before <see cref="Start"/>.
+    /// </summary>
+    public Action<PeerLink, string>? Trouble { get; set; }
+
+    /// <summary>Why the link closed when it failed (timeout, the other side closed it…); null when this side closed it.</summary>
+    public string? CloseReason => Volatile.Read(ref closeReason);
 
     /// <summary>The paired device on the other end.</summary>
     public string PeerId { get; }
@@ -68,9 +88,27 @@ public sealed class PeerLink
     {
         if (IsClosed) return false;
         if (outbound.Writer.TryWrite(frame)) return true;
+        Fail("gönderim kuyruğu doldu; karşı taraf veri almıyor");
         _ = Task.Run(Close);
         return false;
     }
+
+    /// <summary>Keeps the first reason only: later failures are consequences of the first.</summary>
+    private void Fail(string reason) => Interlocked.CompareExchange(ref closeReason, reason, null);
+
+    private static string Describe(Exception e) => e switch
+    {
+        EndOfStreamException => "karşı taraf bağlantıyı kapattı",
+        IOException { InnerException: SocketException s } => s.SocketErrorCode switch
+        {
+            SocketError.ConnectionReset or SocketError.ConnectionAborted => "karşı taraf bağlantıyı kesti",
+            SocketError.TimedOut or SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown => "ağ bağlantısı yok",
+            var code => "ağ hatası: " + code
+        },
+        InvalidDataException => "geçersiz veri geldi",
+        AuthenticationException => "şifreleme hatası",
+        _ => e.GetType().Name + ": " + e.Message
+    };
 
     public void Close()
     {
@@ -92,31 +130,47 @@ public sealed class PeerLink
 
     private async Task ReadLoop(CancellationToken token)
     {
-        while (!token.IsCancellationRequested)
+        try
         {
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-            deadline.CancelAfter(ReadTimeout);
-            var frame = await Frame.ReadAsync(stream, deadline.Token);
-            if (frame.Type != FrameType.Heartbeat) onFrame?.Invoke(this, frame);
+            while (!token.IsCancellationRequested)
+            {
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(ReadTimeout);
+                var frame = await Frame.ReadAsync(stream, deadline.Token);
+                var now = Environment.TickCount64;
+                var silence = now - Interlocked.Exchange(ref lastReceived, now);
+                if (silence >= StallThreshold.TotalMilliseconds) Trouble?.Invoke(this, $"{silence / 1000.0:0.0} sn veri gelmedi");
+                if (frame.Type != FrameType.Heartbeat) onFrame?.Invoke(this, frame);
+            }
         }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { Fail($"{ReadTimeout.TotalSeconds:0} sn veri gelmedi"); throw; }
+        catch (Exception e) when (!token.IsCancellationRequested) { Fail(Describe(e)); throw; }
     }
 
     private async Task WriteLoop(CancellationToken token)
     {
         var buffer = new ArrayBufferWriter<byte>(4096);
         List<Frame> batch = [];
-        while (await outbound.Reader.WaitToReadAsync(token))
+        try
         {
-            while (batch.Count < 512 && outbound.Reader.TryRead(out var f)) batch.Add(f);
-            for (var i = 0; i < batch.Count; i++)
-                if (!(batch[i].IsMove && i + 1 < batch.Count && batch[i + 1].IsMove)) batch[i].WriteTo(buffer);
-            batch.Clear();
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-            deadline.CancelAfter(WriteTimeout);
-            await stream.WriteAsync(buffer.WrittenMemory, deadline.Token);
-            await stream.FlushAsync(deadline.Token);
-            buffer.ResetWrittenCount();
+            while (await outbound.Reader.WaitToReadAsync(token))
+            {
+                while (batch.Count < 512 && outbound.Reader.TryRead(out var f)) batch.Add(f);
+                for (var i = 0; i < batch.Count; i++)
+                    if (!(batch[i].IsMove && i + 1 < batch.Count && batch[i + 1].IsMove)) batch[i].WriteTo(buffer);
+                batch.Clear();
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                deadline.CancelAfter(WriteTimeout);
+                var started = Environment.TickCount64;
+                await stream.WriteAsync(buffer.WrittenMemory, deadline.Token);
+                await stream.FlushAsync(deadline.Token);
+                var took = Environment.TickCount64 - started;
+                if (took >= SlowWrite.TotalMilliseconds) Trouble?.Invoke(this, $"gönderim {took} ms sürdü");
+                buffer.ResetWrittenCount();
+            }
         }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested) { Fail($"gönderim {WriteTimeout.TotalSeconds:0} sn'de bitmedi"); throw; }
+        catch (Exception e) when (!token.IsCancellationRequested) { Fail(Describe(e)); throw; }
     }
 
     private async Task HeartbeatLoop(CancellationToken token)

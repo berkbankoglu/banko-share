@@ -96,6 +96,39 @@ internal static class NetworkTests
                 T.Check(watch.Elapsed < TimeSpan.FromSeconds(5), "Read timeout too slow");
             }
         });
+        await s.TestAsync("A held-up link is reported with how long nothing came, and a failed link says why it closed", async () =>
+        {
+            using var a = Node.Create("A"); using var b = Node.Create("B");
+            await a.Network.PairAsync(b.Endpoint, b.Network.OpenPairing().Code, Timeout());
+            a.Network.Dispose();
+            await T.Eventually(() => !b.Network.IsConnected(a.Id), "app link gone");
+            List<string> troubles = []; b.Network.Trouble += (id, what) => { lock (troubles) troubles.Add(what); };
+            string? reason = null; b.Network.LinkDown += link => reason = link.CloseReason;
+            var (client, ssl, _) = await PeerLink.ConnectAsync(b.Endpoint, a.Identity, id => id == b.Id, Timeout());
+            using (client) using (ssl)
+            {
+                await Frame.WriteAsync(ssl, Frame.Empty(FrameType.Heartbeat), Timeout());
+                await T.Eventually(() => b.Network.IsConnected(a.Id), "linked");
+                // Heartbeats come every 500 ms; 1.3 s of nothing is a stall, though not yet a dead link.
+                await Task.Delay(1300);
+                await Frame.WriteAsync(ssl, Frame.Empty(FrameType.Heartbeat), Timeout());
+                await T.Eventually(() => { lock (troubles) return troubles.Any(t => t.Contains("veri gelmedi")); }, "stall reported");
+                T.Check(b.Network.IsConnected(a.Id), "A stall shorter than the read timeout closed the link");
+            }
+            await T.Eventually(() => reason != null, "closed with a reason");
+            // Closing the socket ends with a FIN or a reset, depending on what is still in flight; both mean the other side closed it.
+            T.Check(reason!.StartsWith("karşı taraf bağlantıyı", StringComparison.Ordinal), "Close reason: " + reason);
+            lock (troubles) T.Check(troubles.Contains(reason), "Failure not reported as trouble");
+            // A peer that goes quiet (asleep, unplugged) is cut after the read timeout and says so.
+            reason = null;
+            (client, ssl, _) = await PeerLink.ConnectAsync(b.Endpoint, a.Identity, id => id == b.Id, Timeout());
+            using (client) using (ssl)
+            {
+                await Frame.WriteAsync(ssl, Frame.Empty(FrameType.Heartbeat), Timeout());
+                await T.Eventually(() => reason != null, "silent link closed", 6000);
+                T.Equal($"{PeerLink.ReadTimeout.TotalSeconds:0} sn veri gelmedi", reason, "Timeout reason");
+            }
+        });
         await s.TestAsync("Simultaneous reconnects settle on one link in the same direction on both sides", async () =>
         {
             using var a = Node.Create("A"); using var b = Node.Create("B");
