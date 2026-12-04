@@ -62,7 +62,9 @@ internal static class CursorKeeper
         var keys = new MouseKeys { Size = (uint)Marshal.SizeOf<MouseKeys>() };
         var cursor = GetCursorInfo(ref info) ? $"0x{info.Flags:X}" : "?";
         var mouseKeys = SystemParametersInfo(GetMouseKeys, keys.Size, ref keys, 0) ? $"0x{keys.Flags:X}" : "?";
-        Diag.Write($"Fare: {(GetSystemMetrics(MousePresent) != 0 ? "var" : "takılı değil")}, imleç durumu {cursor}, Fare Tuşları {mouseKeys}");
+        var devices = MouseDevices.Names();
+        var physical = MouseDevices.PhysicalCount();
+        Diag.Write($"Fare: {(GetSystemMetrics(MousePresent) != 0 ? "var" : "takılı değil")}, fare aygıtı {physical} (toplam {devices.Count}), imleç durumu {cursor}, Fare Tuşları {mouseKeys}");
     }
 
     private static void Fail(string what, int error)

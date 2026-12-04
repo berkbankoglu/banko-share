@@ -55,7 +55,7 @@ Eşleştirme kalıcıdır. Sonraki açılışlarda iki uygulama birbirini bulup 
   - Kenara çift dokunma ve kısayollar kilidi aşamaz.
   - Diğer bilgisayarın faresi ve klavyesi bir oyun penceresine hiç gönderilmez: oyun öne gelirse ya da arkadaki oyuna tıklanırsa imleç kendi bilgisayarına döner.
   - Oyunun sürecine dokunulmaz; yalnızca süreç listesi, öndeki pencerenin süreç numarası, Steam'in ve Windows'un kayıt defteri değerleri ve oyun klasöründeki dosya adları okunur.
-- **Fare takılı olmayan bilgisayar:** Windows fare yokken imleci gizler. Banko Share bunu görünce Windows'un Fare Tuşları erişilebilirlik özelliğini açar; Windows bunu fare sayar ve imleci gösterir. Özellik açık kalır; Num Lock açıkken sayısal tuşlar rakam yazar, kapalıyken imleci oynatır. Şifre ekranı bölümü de aynısını yapar.
+- **Fare takılı olmayan bilgisayar:** Windows fare yokken imleci gizler. Banko Share o zaman imleci kendisi çizer: tıklamaları geçiren, odak almayan, her zaman üstte duran küçük bir pencere imlecin yerinde durur ve imlecin biçimini gösterir. Bu yalnızca Windows imleci göstermezken ve fare takılı değilken ya da bilgisayar diğerinden kontrol edilirken olur. Başlat menüsünün ve Alt+Tab ekranının üstünde görünmez. Ayrıca Windows'un Fare Tuşları özelliği açılır (Num Lock açıkken sayısal tuşlar rakam yazar). Şifre ekranı bölümü de aynısını yapar.
 - **Kenardan geçişi kapatma:** **Geçiş ayarları** sayfasından veya bildirim alanı menüsünden yapılır. Kısayollar yine çalışır.
 - **Geçiş ayarları** (hepsi varsayılan olarak kapalı):
   - Ekran boyutlarını eşitleme: kenarın her yerinden orantılı geçiş.

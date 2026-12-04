@@ -98,6 +98,9 @@ internal sealed class WindowsPlatform(MonitorInfo[] monitors) : IInputPlatform
     /// <summary>When the cursor was last moved by us: SetCursorPos moves it without any hook event.</summary>
     public long LastWarp => Interlocked.Read(ref lastWarp);
 
+    /// <summary>After a peer's pointer movement was applied here; must not block (the pointer overlay follows it).</summary>
+    public Action? Moved { get; set; }
+
     public void UpdateScreen(MonitorInfo[] current) => screen = RectI.Union(current.Select(m => m.Bounds));
 
     public void WarpCursor(PointI point)
@@ -137,6 +140,7 @@ internal sealed class WindowsPlatform(MonitorInfo[] monitors) : IInputPlatform
         }
         if (Native.SendInput(1, [native], Marshal.SizeOf<Native.Input>()) != 1)
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Giriş uygulanamadı.");
+        if (input.Kind == EventKind.Move) Moved?.Invoke();
     }
 
     /// <summary>

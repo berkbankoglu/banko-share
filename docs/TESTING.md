@@ -1,5 +1,14 @@
 # Doğrulama kayıtları ve kabul testleri
 
+## İmleci Banko Share çizer — 04.12.2026, v0.6.3
+
+0.6.2 DESKTOP'ta devreye girdi (kayıt: "Fare: takılı değil, imleç durumu 0x0" ve "Fare Tuşları özelliği açıldı"), ama kullanıcıya göre imleç hâlâ görünmüyordu. Windows 11 25H2'de Fare Tuşları imleci geri getirmiyor.
+
+- Yeni: `PointerOverlay`. Katmanlı, tıklamayı geçiren, odak almayan, en üstte duran bir pencere `GetCursorInfo` konumunda imlecin biçimini çizer. Biçim alfa kanalı olan renkli bir imleçse kendisi çizilir; siyah-beyaz (ör. metin imleci) ya da boş çıkarsa ok çizilir.
+- Ne zaman: Windows imleci göstermiyorsa (`CURSOR_SHOWING` yok) ve ham giriş listesinde fare yoksa (Uzak Masaüstü'nün `RDP_MOU` aygıtı sayılmaz) ya da bilgisayar kontrol ediliyorsa. Bu bilgisayarın imleci diğerindeyken gizlidir. Gelen her hareket hemen, ayrıca 50 ms'de bir güncellenir.
+- BANKOARTS'ta sonda: 2 fiziksel fare aygıtı; ok, el, bekleme ve boyut imleçleri kendi resimleriyle, metin imleci renksiz olduğu için okla çizildi (`overlay/cursors.png`). Pencere ekran dışında, gizli oluştu; biçem 0x80800A8 (LAYERED, TRANSPARENT, TOPMOST, TOOLWINDOW, NOACTIVATE); `UpdateLayeredWindow` 32x32 boyutu verdi. 77 test geçti.
+
+Bekleyen: DESKTOP'ta imlecin göründüğü, kontrol edilirken onu izlediği ve tıklamaların geçtiği elle doğrulanacak.
 ## Fare takılı olmayan bilgisayarda imleç — 04.12.2026, v0.6.2
 
 Şikâyet: DESKTOP'ta fare takılı değil, kontrol edilirken imleç görünmüyor.

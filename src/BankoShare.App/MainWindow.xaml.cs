@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly UpdateCoordinator updater;
     private readonly TrayIcon tray;
     private readonly ClipboardSync? clipboard;
+    private readonly PointerOverlay? overlay;
     /// <summary>Why this machine is paused right now (a game or another sharing program), or null.</summary>
     private string? pauseReason, pauseTrayText;
     private string? announcedOtherApp;
@@ -93,6 +94,10 @@ public partial class MainWindow : Window
             host.Games.Changed += () => Dispatcher.BeginInvoke(ApplyGameMode);
             host.Controller.PeerLogReceived += (id, text) => Dispatcher.BeginInvoke(() => SavePeerLog(id, text));
             host.Network.Trouble += (id, _) => Dispatcher.BeginInvoke(() => FetchAfterTrouble(id));
+            // Windows hides the pointer on a computer with no mouse; then Banko Share draws it.
+            var controller = host.Controller;
+            overlay = new PointerOverlay(() => (controller.ControlledByPeer != null, controller.ControllingPeer != null));
+            host.Platform.Moved = overlay.Poke;
             clipboard = new ClipboardSync(host, this);
             clipboard.Status += ShowNotice;
             clipboard.Announce += (title, text) => { if (!host.Suspended) tray.ShowNotice(title, text); };
@@ -201,6 +206,8 @@ public partial class MainWindow : Window
         SystemEvents.PowerModeChanged -= PowerChanged;
         SystemEvents.DisplaySettingsChanged -= DisplayChanged;
         helperWatch?.Dispose();
+        if (host != null) host.Platform.Moved = null;
+        overlay?.Dispose();
         tray.Dispose();
         clipboard?.Dispose();
         host?.Dispose();

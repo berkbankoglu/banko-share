@@ -566,10 +566,12 @@ internal sealed class HelperSession : IDisposable
     private readonly DeviceIdentity identity;
     private readonly PeerNetwork network;
     private readonly ShareController controller;
+    private readonly WindowsPlatform windows;
+    private PointerOverlay? overlay;
 
-    private HelperSession(DeviceIdentity identity, PeerNetwork network, ShareController controller)
+    private HelperSession(DeviceIdentity identity, PeerNetwork network, ShareController controller, WindowsPlatform windows)
     {
-        this.identity = identity; this.network = network; this.controller = controller;
+        this.identity = identity; this.network = network; this.controller = controller; this.windows = windows;
     }
 
     public bool Started { get; private set; }
@@ -603,14 +605,18 @@ internal sealed class HelperSession : IDisposable
         var name = PeerDirectory.CleanName(Environment.MachineName);
         // Outbound only: the app owns the listening port, and the paired computer's app accepts us.
         var network = new PeerNetwork(identity, name, directory, PeerNetwork.DefaultPort, discovery: false, listen: false);
-        var controller = new ShareController(new DeviceInfo(identity.Id, name, monitors), network, new InputDesktopPlatform(new WindowsPlatform(monitors)),
+        var windows = new WindowsPlatform(monitors);
+        var controller = new ShareController(new DeviceInfo(identity.Id, name, monitors), network, new InputDesktopPlatform(windows),
             store, LogonScreen.Version) { OnLogonScreen = true };
-        return new HelperSession(identity, network, controller);
+        return new HelperSession(identity, network, controller, windows);
     }
 
     public void Start()
     {
         Started = true;
+        // The sign-in screen hides the pointer too when no mouse is plugged in; this thread is on that desktop.
+        overlay = new PointerOverlay(() => (controller.ControlledByPeer != null, false));
+        windows.Moved = overlay.Poke;
         network.Start();
         Diag.Write($"Şifre ekranı açık: {string.Join(", ", network.Directory.All.Select(p => p.Name))} bilgisayarına bağlanılıyor");
     }
@@ -619,6 +625,8 @@ internal sealed class HelperSession : IDisposable
     {
         // Held keys are released and the pointer handed back before the links close.
         controller.Dispose();
+        windows.Moved = null;
+        overlay?.Dispose();
         network.Dispose();
         identity.Dispose();
     }

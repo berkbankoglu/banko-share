@@ -1,13 +1,14 @@
-## Banko Share 0.6.2: fare takılı olmayan bilgisayarda imleç görünür
+## Banko Share 0.6.3: imleç fare takılı olmayan bilgisayarda gerçekten görünür
 
 Kurulu sürüm bu güncellemeyi kendiliğinden alır. Hemen almak için **Uygulama → Şimdi kontrol et** seçin.
 
 ### Değişiklikler
 
-- **İmleç hep görünür:** Windows, fare takılı olmayan bir bilgisayarda imleci gizler; diğer bilgisayardan kontrol ederken imleç görünmüyordu. Banko Share artık bunu fark edince Windows'un **Fare Tuşları** erişilebilirlik özelliğini açar. Windows bunu fare sayar ve imleci gösterir. Deskflow ve Synergy de aynı yolu kullanır.
-  - Özellik açık kalır; kapatmak, fare takılı olsa bile imleci görünmez bırakabiliyor.
-  - Num Lock açıkken sayısal tuş takımı her zamanki gibi rakam yazar. Num Lock kapalıyken sayısal tuşlar imleci oynatır.
+- **İmleci Banko Share çizer:** 0.6.2'nin açtığı Fare Tuşları, Windows 11'in güncel sürümünde imleci geri getirmedi. Artık Windows imleci göstermediğinde Banko Share imleci kendisi çiziyor.
+  - Tıklamaları geçiren, odak almayan, her zaman üstte duran küçük bir pencere imlecin olduğu yerde durur ve imlecin biçimini gösterir (ok, el, bekleme, boyutlandırma). Biçimi çizilemeyen imleçlerde (ör. metin imleci) ok gösterilir.
+  - Fare takılı olmayan bilgisayarda hep, faresi olan bilgisayarda yalnızca diğer bilgisayardan kontrol edilirken çalışır. Bir program imleci kendisi gizlese bile imleç görünür kalır.
+  - Başlat menüsünün ve Alt+Tab ekranının üstünde görünmez; Windows onları her pencerenin üstünde tutar.
   - Şifre ve kilit ekranı bölümü de aynısını yapar.
-- Kayıt, açılışta bu bilgisayarda fare olup olmadığını ve imlecin durumunu yazar.
+- Kayıt, açılışta bilgisayarda kaç fare aygıtı olduğunu da yazar.
 
 Bu bir geliştirme önizlemesidir. Windows kod imzalama sertifikası henüz yoktur.
