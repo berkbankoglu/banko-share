@@ -55,6 +55,7 @@ Eşleştirme kalıcıdır. Sonraki açılışlarda iki uygulama birbirini bulup 
   - Kenara çift dokunma ve kısayollar kilidi aşamaz.
   - Diğer bilgisayarın faresi ve klavyesi bir oyun penceresine hiç gönderilmez: oyun öne gelirse ya da arkadaki oyuna tıklanırsa imleç kendi bilgisayarına döner.
   - Oyunun sürecine dokunulmaz; yalnızca süreç listesi, öndeki pencerenin süreç numarası, Steam'in ve Windows'un kayıt defteri değerleri ve oyun klasöründeki dosya adları okunur.
+- **Fare takılı olmayan bilgisayar:** Windows fare yokken imleci gizler. Banko Share bunu görünce Windows'un Fare Tuşları erişilebilirlik özelliğini açar; Windows bunu fare sayar ve imleci gösterir. Özellik açık kalır; Num Lock açıkken sayısal tuşlar rakam yazar, kapalıyken imleci oynatır. Şifre ekranı bölümü de aynısını yapar.
 - **Kenardan geçişi kapatma:** **Geçiş ayarları** sayfasından veya bildirim alanı menüsünden yapılır. Kısayollar yine çalışır.
 - **Geçiş ayarları** (hepsi varsayılan olarak kapalı):
   - Ekran boyutlarını eşitleme: kenarın her yerinden orantılı geçiş.
@@ -118,7 +119,6 @@ Testler gerçek loopback TLS bağlantılarıyla eşleştirme, yanlış kod ve se
 - Yönetici olarak çalışan pencereler, UAC ve Ctrl+Alt+Del uzaktan kontrol edilemez. Şifre ve kilit ekranı, isteğe bağlı şifre ekranı bölümüyle kontrol edilir.
 - Dosyaları kenarın ötesine sürükle-bırak, kaydırma ve fare hızı ayarları, klavye düzeni eşitleme henüz yok (bkz. [yol haritası](docs/PLAN.md)). Dosyalar kopyala-yapıştır ile aktarılır.
 - Tam ekran ve program koşulları yalnızca kontrol eden bilgisayardaki ön pencereye bakar; kontrol edilen bilgisayardaki tam ekran uygulama geçişi engellemez.
-- Fare takılı olmayan bir bilgisayarda Windows imleci çizmeyebilir; imleç çizme Aşama 3'te.
 - Başlangıçta iki bilgisayarda aynı klavye düzenini kullanın.
 - Süreç zorla öldürülürse karşı taraf bağlantı kopmasını 3 saniyede fark edip basılı girişleri bırakır; yine de fiziksel klavye/fare erişimini koruyun.
 

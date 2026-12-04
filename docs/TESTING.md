@@ -1,5 +1,17 @@
 # Doğrulama kayıtları ve kabul testleri
 
+## Fare takılı olmayan bilgisayarda imleç — 04.12.2026, v0.6.2
+
+Şikâyet: DESKTOP'ta fare takılı değil, kontrol edilirken imleç görünmüyor.
+
+- Neden: Windows fare yokken imleci çizmez; SendInput ile gelen hareket bunu değiştirmez.
+- Çözüm Deskflow'un güncel koduyla aynı (`MSWindowsComputer::setupMouseKeys`/`updateMouseKeys`): `SM_MOUSEPRESENT` 0 ise `SPI_SETMOUSEKEYS` ile `MKF_AVAILABLE | MKF_MOUSEKEYSON | MKF_REPLACENUMBERS`. Ayar sonra geri alınmaz. Deskflow'a göre geri almak, fare takılı olsa bile imleci görünmez bırakabiliyor. `MKF_REPLACENUMBERS` ile Num Lock açıkken sayısal tuşlar rakam yazar.
+- Ek: kontrol bu bilgisayardayken Windows imleci bastırıyorsa (`CURSOR_SUPPRESSED`, gösterilmiyor) da açılır. Uygulamanın kendi gizlediği imleç (bayrak 0) etkilenmez.
+- Uygulama her saniye, şifre ekranı yardımcısı 250 ms'de bir denetler. Yalnızca ayar düşük baytı farklıysa yazılır; durum bitleri karşılaştırılmaz, yoksa her saniye bütün pencerelere ayar değişikliği yayınlanırdı.
+
+BANKOARTS'ta (iki HID fare aygıtı var): açılış satırı "Fare: var, imleç durumu 0x1, Fare Tuşları 0x9000003E"; `Ensure` iki kipte de ayarı değiştirmedi (önce ve sonra 0x9000003E). 77 test geçti.
+
+Bekleyen: DESKTOP 0.6.2'ye geçince kayıtta "Fare: takılı değil" ve "Fare Tuşları özelliği açıldı" satırları ve imlecin göründüğü elle doğrulanacak.
 ## Ara sıra takılan imleç — 30.11.2026, v0.6.1
 
 Şikâyet: bağlantı ara sıra yavaşlıyor, fare düzgün hareket etmiyor.

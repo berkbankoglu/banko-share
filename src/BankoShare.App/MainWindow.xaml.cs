@@ -112,8 +112,12 @@ public partial class MainWindow : Window
         updates.RestartHidden = () => !IsVisible;
         updates.RestartPending = pending => tray.Visible = !pending;
         updatePoll.Tick += async (_, _) => { if (updater.Automatic) await updater.CheckAsync(lifetime.Token); };
+        CursorKeeper.Report();
+        CursorKeeper.Ensure(controlled: false);
         tick.Tick += (_, _) =>
         {
+            // A mouse unplugged later, or a peer starting to move the pointer here, is caught within a second.
+            CursorKeeper.Ensure(controlled: host?.Controller.ControlledByPeer != null);
             ApplyGameMode(); updater.Tick(DateTimeOffset.Now, Busy); RefreshUpdates();
             if (helperWatch != null && !logonBusy && DateTimeOffset.Now - logonReadAt > TimeSpan.FromSeconds(5)) RefreshLogon();
             Refresh();

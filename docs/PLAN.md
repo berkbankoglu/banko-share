@@ -77,7 +77,7 @@ Hepsi varsayılan olarak kapalıdır; açılmadıkça 0.3.0 davranışı değiş
 
 - Dikey ve yatay kaydırma hızı, yönü ters çevirme.
 - Uzak fare hızı.
-- Fare takılı olmayan bilgisayarda imleç görünmüyorsa imleci uygulama çizer.
+- Fare takılı olmayan bilgisayarda imleç görünür (0.6.2): Windows'un Fare Tuşları özelliği açılır, Deskflow'daki gibi.
 - Oyunlar için göreli fare modu.
 
 ## Aşama 4 — Veri alışverişi

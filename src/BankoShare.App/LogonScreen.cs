@@ -519,6 +519,8 @@ internal static class LogonHelper
                     armedAt = now;
                 }
                 if (session is { Started: false } && now - armedAt >= HandOverMs) session.Start();
+                // The sign-in screen hides the pointer too when no mouse is plugged in.
+                if (session is { Started: true }) CursorKeeper.Ensure(controlled: session.Controlled);
             }
         }
         finally
@@ -571,6 +573,7 @@ internal sealed class HelperSession : IDisposable
     }
 
     public bool Started { get; private set; }
+    public bool Controlled => controller.ControlledByPeer != null;
 
     public static HelperSession? Create(out string? problem)
     {
