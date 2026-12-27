@@ -6,9 +6,42 @@ using BankoShare.Core;
 /// <summary>Real TLS over loopback. No discovery broadcasts and no OS input.</summary>
 internal static class NetworkTests
 {
+    // Like a dispatcher, continuations posted here run with this context installed.
+    private sealed class WindowContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback callback, object? state) => base.Post(s =>
+        {
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try { callback(s); }
+            finally { SetSynchronizationContext(previous); }
+        }, state);
+    }
+
     public static async Task<int> Run()
     {
         var s = new Suite();
+        await s.TestAsync("Remote mouse-up does not depend on the pairing window's dispatcher", async () =>
+        {
+            using var a = Node.Create("A"); using var b = Node.Create("B");
+            var ui = new WindowContext();
+            var previous = SynchronizationContext.Current;
+            Task<string> pairing;
+            SynchronizationContext.SetSynchronizationContext(ui);
+            try { pairing = a.Network.PairAsync(b.Endpoint, b.Network.OpenPairing().Code, Timeout()); }
+            finally { SynchronizationContext.SetSynchronizationContext(previous); }
+            await pairing;
+            await T.Eventually(() => b.Network.IsConnected(a.Id), "linked");
+            var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            a.Network.FrameReceived += (_, frame) =>
+            {
+                if (frame.Type == FrameType.Input && frame.AsInput() is { Kind: EventKind.Button, B: 0 })
+                    release.TrySetResult(SynchronizationContext.Current != ui);
+            };
+            b.Network.Send(a.Id, Frame.Input(new(EventKind.Button, 1, 1)));
+            b.Network.Send(a.Id, Frame.Input(new(EventKind.Button, 1, 0)));
+            T.Check(await release.Task.WaitAsync(Timeout()), "Mouse-up queued on the window thread");
+        });
         await s.TestAsync("Pairing with the short code connects both devices and pins each other", async () =>
         {
             using var a = Node.Create("A"); using var b = Node.Create("B");

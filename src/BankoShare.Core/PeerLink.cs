@@ -77,7 +77,9 @@ public sealed class PeerLink
             if (initial is { } first) frameHandler(this, first);
         }
         catch { Close(); return; }
-        _ = Run();
+        // A caption button can run a modal loop until mouse-up. The mouse-up itself
+        // arrives over this link, so neither direction may wait for the WPF dispatcher.
+        _ = Task.Run(Run);
     }
 
     /// <summary>

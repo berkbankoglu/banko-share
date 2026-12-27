@@ -89,9 +89,27 @@ internal sealed class PointerOverlay : IDisposable
         var (controlled, away) = state();
         var info = new OverlayNative.CursorInfo { Size = Marshal.SizeOf<OverlayNative.CursorInfo>() };
         // Away: this computer's pointer is parked and hidden on purpose while it works on a peer.
-        if (away || physicalMouse && !controlled || !OverlayNative.GetCursorInfo(ref info) || (info.Flags & CursorShowing) != 0) { Hide(); return; }
+        if (away || physicalMouse && !controlled) { Hide(); return; }
+        if (!OverlayNative.GetCursorInfo(ref info))
+        {
+            if (!controlled || !Native.GetCursorPos(out var point)) { Hide(); return; }
+            info.X = point.X; info.Y = point.Y; info.Cursor = 0;
+        }
+        else if ((info.Flags & CursorShowing) != 0 && info.Cursor != 0) { Hide(); return; }
+
+        // A disappearing popup can invalidate its cursor between GetCursorInfo and
+        // GetIconInfo. Keep a usable pointer even if that cursor cannot be copied.
         var cursor = info.Cursor != 0 ? info.Cursor : OverlayNative.LoadCursor(0, 32512); // IDC_ARROW
-        if (cursor != drawn) Draw(cursor);
+        if (cursor != drawn || !visible)
+        {
+            try { Draw(cursor); }
+            catch (Exception e) when (e is ExternalException or ArgumentException or Win32Exception)
+            {
+                var (arrow, x, y) = Arrow();
+                using (arrow) Show(arrow);
+                hotX = x; hotY = y; drawn = cursor;
+            }
+        }
         // Topmost again on every move: another topmost window may have come up meanwhile.
         Native.SetWindowPos(window, -1, info.X - hotX, info.Y - hotY, 0, 0, 0x0001 | 0x0010 | 0x0040); // NOSIZE | NOACTIVATE | SHOWWINDOW
         if (visible) return;

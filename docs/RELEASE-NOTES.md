@@ -1,14 +1,10 @@
-## Banko Share 0.6.3: imleç fare takılı olmayan bilgisayarda gerçekten görünür
+## Banko Share 0.6.4
 
-Kurulu sürüm bu güncellemeyi kendiliğinden alır. Hemen almak için **Uygulama → Şimdi kontrol et** seçin.
+Bu sürüm, uzaktan kontrol sırasında pencere kapatırken yaşanan takılmayı ve imlecin bazı pencerelerde kaybolmasını giderir.
 
-### Değişiklikler
+- Banko Share penceresindeki **X** düğmesine basıldığında fare düğmesini bırakma bilgisi artık pencerenin yanıt vermesini beklemeden işlenir. Pencere kapanır ve paylaşım arka planda sürer.
+- Bir uygulama veya bildirim kapanırken imlecin şekli okunamazsa Banko Share standart bir ok gösterir.
 
-- **İmleci Banko Share çizer:** 0.6.2'nin açtığı Fare Tuşları, Windows 11'in güncel sürümünde imleci geri getirmedi. Artık Windows imleci göstermediğinde Banko Share imleci kendisi çiziyor.
-  - Tıklamaları geçiren, odak almayan, her zaman üstte duran küçük bir pencere imlecin olduğu yerde durur ve imlecin biçimini gösterir (ok, el, bekleme, boyutlandırma). Biçimi çizilemeyen imleçlerde (ör. metin imleci) ok gösterilir.
-  - Fare takılı olmayan bilgisayarda hep, faresi olan bilgisayarda yalnızca diğer bilgisayardan kontrol edilirken çalışır. Bir program imleci kendisi gizlese bile imleç görünür kalır.
-  - Başlat menüsünün ve Alt+Tab ekranının üstünde görünmez; Windows onları her pencerenin üstünde tutar.
-  - Şifre ve kilit ekranı bölümü de aynısını yapar.
-- Kayıt, açılışta bilgisayarda kaç fare aygıtı olduğunu da yazar.
+Otomatik güncelleme açıksa kurulu uygulama yeni sürümü kendiliğinden alır. Hemen denetlemek için **Uygulama → Şimdi kontrol et** seçeneğini kullanın.
 
 Bu bir geliştirme önizlemesidir. Windows kod imzalama sertifikası henüz yoktur.
