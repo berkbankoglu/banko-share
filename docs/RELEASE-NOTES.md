@@ -1,3 +1,7 @@
+## Banko Share 0.6.7
+
+Dosyayı bağlı ekranın bulunduğu kenardaki yeşil şeride bırakın. İki bilgisayarda da 0.6.7 varsa dosyalar hedef masaüstünde yeni bir Banko Share klasörüne kaydedilir. Eski hedeflerde Ctrl+V kullanın. Doğrudan uzak uygulama içine bırakma henüz desteklenmiyor. Pano ve dosya paylaşımı açık olmalı. Masaüstü kopyaları otomatik silinmez.
+
 ## Banko Share 0.6.6
 
 Windows'un dosya yolu yerine içerik akışı verdiği dosyaları kopyalarken veya bağlı cihazın adına bırakırken FileGroupDescriptorW ve FileContents desteği eklendi. Kaynak okunamazsa durum alanında uyarı görünür. Büyük sanal dosyalar hazırlanırken arayüz bekleyebilir.

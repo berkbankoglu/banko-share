@@ -17,6 +17,7 @@ public sealed record ClipboardContent
     public const int MaxEntries = 50_000;
     public const long MaxTotalBytes = 8L * 1024 * 1024 * 1024;
 
+    public bool Dropped { get; init; }
     public string? Text { get; init; }
     public string? Html { get; init; }
     public string? Rtf { get; init; }

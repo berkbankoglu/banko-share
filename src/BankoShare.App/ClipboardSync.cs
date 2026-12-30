@@ -40,7 +40,7 @@ internal sealed class ClipboardSync : IDisposable
 
     public void SendClipboard(string peer) => HandOff(peer, Trigger.Manual);
 
-    public async Task DropFiles(string peer, string[] paths)
+    public async Task DropFiles(string peer, string[] paths, bool edge)
     {
         var options = host.Controller.Options;
         if (!options.ShareClipboard || !options.ShareFiles || host.Controller.PeerOnLogonScreen(peer))
@@ -49,7 +49,7 @@ internal sealed class ClipboardSync : IDisposable
         try
         {
             Status?.Invoke($"{PeerName(peer)} için dosyalar hazırlanıyor…");
-            await SendAsync(peer, new(null, null, null, null, paths), 0, Trigger.Drop, new());
+            await SendAsync(peer, new(null, null, null, null, paths), Sequence(), Trigger.Drop, new(), edge);
         }
         finally { dropping.Remove(peer); }
     }
@@ -110,6 +110,7 @@ internal sealed class ClipboardSync : IDisposable
 
     private void TryHandOff(string peer, Trigger trigger, bool retry)
     {
+        if (trigger == Trigger.Pointer && dropping.Contains(peer)) return;
         if (trigger == Trigger.Pointer) ledger.HandedOff(peer, Environment.TickCount64);
         var options = host.Controller.Options;
         if (!options.ShareClipboard) { if (trigger == Trigger.Manual) Status?.Invoke("Önce pano paylaşımını açın."); return; }
@@ -146,7 +147,7 @@ internal sealed class ClipboardSync : IDisposable
         _ = SendAsync(peer, copied.Value, sequence, trigger, cancel);
     }
 
-    private async Task SendAsync(string peer, CopiedClipboard copied, uint sequence, Trigger trigger, CancellationTokenSource cancel)
+    private async Task SendAsync(string peer, CopiedClipboard copied, uint sequence, Trigger trigger, CancellationTokenSource cancel, bool edge = false)
     {
         var name = PeerName(peer);
         try
@@ -160,7 +161,7 @@ internal sealed class ClipboardSync : IDisposable
             }
             var content = new ClipboardContent
             {
-                Text = copied.Text, Html = copied.Html, Rtf = copied.Rtf, ImageLength = copied.Image?.Length ?? 0,
+                Dropped = edge, Text = copied.Text, Html = copied.Html, Rtf = copied.Rtf, ImageLength = copied.Image?.Length ?? 0,
                 Roots = files?.Roots ?? [], Files = files?.Files ?? [], Folders = files?.Folders ?? []
             };
             if (content.IsEmpty) { if (trigger != Trigger.Drop) ledger.Failed(peer, sequence); return; }
@@ -171,7 +172,7 @@ internal sealed class ClipboardSync : IDisposable
             var started = DateTime.UtcNow;
             var accepted = await Task.Run(() => host.Network.TransferAsync(peer,
                 (stream, token) => ClipboardTransfer.SendAsync(stream, content, copied.Image, files?.Sources ?? [], progress, token), cancel.Token));
-            var why = trigger switch { Trigger.Copied => "kopyalanınca", Trigger.JustAfter => "geçişten hemen sonra kopyalandı", Trigger.Forward => "aktarıldı", _ => "geçişte" };
+            var why = trigger switch { Trigger.Drop => "sürükle bırak", Trigger.Copied => "kopyalanınca", Trigger.JustAfter => "geçişten hemen sonra kopyalandı", Trigger.Forward => "aktarıldı", _ => "geçişte" };
             Diag.Write($"Pano gönderildi: {name}, {what} ({why}), {(DateTime.UtcNow - started).TotalMilliseconds:F0} ms{(accepted ? "" : ", reddedildi")}");
             if (!accepted)
             {
@@ -180,8 +181,9 @@ internal sealed class ClipboardSync : IDisposable
             }
             else if (trigger is Trigger.Drop or Trigger.Manual || files != null)
             {
-                Status?.Invoke($"{name} · {what} gönderildi. Hedefte Ctrl+V ile yapıştırın.");
-                if (big) Announce?.Invoke("Aktarım tamamlandı", $"{name} · {what}");
+                Status?.Invoke(trigger == Trigger.Drop ? $"{name} · {what} gönderildi." : $"{name} · {what} gönderildi. Hedefte Ctrl+V ile yapıştırın.");
+                if (trigger == Trigger.Drop) ledger.Sending(peer, sequence);
+                if (big || trigger == Trigger.Drop) Announce?.Invoke("Aktarım tamamlandı", $"{name} · {what}");
             }
             else if (big) { Status?.Invoke($"{name} bilgisayarına {what} gönderildi."); Announce?.Invoke("Aktarım tamamlandı", $"{what} {name} bilgisayarına gönderildi."); }
         }
@@ -225,6 +227,12 @@ internal sealed class ClipboardSync : IDisposable
                 big = content.TotalBytes > BigTransfer;
                 if (content.Roots.Length == 0) return Path.GetTempPath();
                 var folder = NewFolder(name);
+                if (content.Dropped)
+                {
+                    var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    if (!Path.IsPathFullyQualified(desktop)) return null;
+                    folder = Path.Combine(desktop, $"Banko Share {DateTime.Now:yyyy-MM-dd HH.mm.ss} {Guid.NewGuid().ToString("N")}");
+                }
                 if (new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace < content.FileBytes + 512L * 1024 * 1024)
                 {
                     dispatcher.BeginInvoke(() => Status?.Invoke($"{name} bilgisayarından gelen dosyalar için diskte yeterli yer yok."));
@@ -247,6 +255,12 @@ internal sealed class ClipboardSync : IDisposable
     private bool Write(string peer, string name, ReceivedClipboard received)
     {
         if (received.RootPaths.Length > 0) FilesReady?.Invoke(received.RootPaths);
+        if (received.Content.Dropped && received.RootPaths.Length > 0)
+        {
+            Announce?.Invoke("Masaüstüne kaydedildi", $"{name} · {Describe(received.Content)}");
+            Status?.Invoke("Dosyalar masaüstünde yeni Banko Share klasörüne kaydedildi.");
+            return true;
+        }
         if (!ClipboardIO.Write(received))
         {
             Diag.Write($"Pano yazılamadı: {name} bilgisayarından geleni koyarken pano başka bir programda açıktı");

@@ -11,6 +11,16 @@ internal static class ClipboardTests
     public static async Task<int> Run()
     {
         var s = new Suite();
+        await s.TestAsync("Edge drops use only the shared monitor segment", () =>
+        {
+            var a = new RectI(-100,0,100,100);
+            T.Check(DropEdge.Segment(a,new(0,50,80,100)) == new RectI(-18,50,18,50), "right");
+            T.Check(DropEdge.Segment(a,new(-200,0,100,100)) == new RectI(-100,0,18,100), "left");
+            T.Check(DropEdge.Segment(a,new(-50,-100,100,100)) == new RectI(-50,0,50,18), "top");
+            T.Check(DropEdge.Segment(a,new(-100,100,100,100)) == new RectI(-100,82,100,18), "bottom");
+            T.Check(DropEdge.Segment(a,new(0,100,80,100)) == null, "corner");
+            return Task.CompletedTask;
+        });
         await s.TestAsync("A busy destination clipboard cannot report a successful paste", async () =>
         {
             using var a = Node.Create("A"); using var b = Node.Create("B");

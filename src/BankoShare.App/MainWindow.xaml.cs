@@ -99,6 +99,7 @@ public partial class MainWindow : Window
             overlay = new PointerOverlay(() => (controller.ControlledByPeer != null, controller.ControllingPeer != null));
             host.Platform.Moved = overlay.Poke;
             clipboard = new ClipboardSync(host, this);
+            edges = new EdgeTargets(host.Controller, AttachDrop);
             clipboard.FilesReady += paths =>
             {
                 IncomingFiles.Tag = paths;
@@ -206,7 +207,7 @@ public partial class MainWindow : Window
         if (disposed) return;
         disposed = true;
         exiting = true;
-        updatePoll.Stop(); tick.Stop(); lifetime.Cancel();
+        edges?.Dispose(); updatePoll.Stop(); tick.Stop(); lifetime.Cancel();
         showWait?.Unregister(null);
         SystemEvents.SessionSwitch -= SessionChanged;
         SystemEvents.PowerModeChanged -= PowerChanged;
@@ -494,6 +495,36 @@ public partial class MainWindow : Window
         DragDrop.DoDragDrop(IncomingFiles, new DataObject(DataFormats.FileDrop, paths), DragDropEffects.Copy);
     }
 
+    private EdgeTargets? edges;
+    private void AttachDrop(FrameworkElement row, string peer)
+    {
+        if (clipboard == null) return;
+        row.AllowDrop = true;
+        row.PreviewDragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent("FileGroupDescriptorW", false)
+                ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        row.PreviewDrop += async (_, e) =>
+        {
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+            if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
+            try
+            {
+                var paths = e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
+                using var staged = paths is not { Length: > 0 } && e.Data.GetDataPresent("FileGroupDescriptorW", false)
+                    && e.Data is System.Runtime.InteropServices.ComTypes.IDataObject source ? ClipboardIO.Stage(source) : null;
+                paths = staged?.Paths ?? paths;
+                if (paths is not { Length: > 0 }) { ShowNotice("Dosyayı önce yerel bir klasöre çıkarın."); return; }
+                e.Effects = DragDropEffects.Copy;
+                await clipboard.DropFiles(peer, paths, row is Window);
+            }
+            catch (Exception) { ShowNotice("Dosya okunamadı. Yerel klasöre çıkarıp yeniden deneyin."); }
+        };
+    }
+
     private void RefreshPeers(ShareSnapshot s)
     {
         var signature = string.Join("|", s.Peers.Select(p => $"{p.Id}:{p.Name}:{p.Connected}:{p.Paused}:{p.Version}:{p.Address}:{p.LogonScreen}"));
@@ -519,30 +550,7 @@ public partial class MainWindow : Window
                 DockPanel.SetDock(send, Dock.Right);
                 row.Children.Add(send);
                 row.Background = Brushes.Transparent;
-                row.AllowDrop = true;
-                row.PreviewDragOver += (_, e) =>
-                {
-                    e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || e.Data.GetDataPresent("FileGroupDescriptorW", false)
-                        ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
-                    e.Handled = true;
-                };
-                row.PreviewDrop += async (_, e) =>
-                {
-                    e.Handled = true;
-                    e.Effects = DragDropEffects.None;
-                    if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
-                    try
-                    {
-                        var paths = e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
-                        using var staged = paths is not { Length: > 0 } && e.Data.GetDataPresent("FileGroupDescriptorW", false)
-                            && e.Data is System.Runtime.InteropServices.ComTypes.IDataObject source ? ClipboardIO.Stage(source) : null;
-                        paths = staged?.Paths ?? paths;
-                        if (paths is not { Length: > 0 }) { ShowNotice("Dosyayı önce yerel bir klasöre çıkarın."); return; }
-                        e.Effects = DragDropEffects.Copy;
-                        await clipboard.DropFiles(p.Id, paths);
-                    }
-                    catch (Exception) { ShowNotice("Dosya okunamadı. Yerel klasöre çıkarıp yeniden deneyin."); }
-                };
+                AttachDrop(row, p.Id);
             }
             row.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = p.Connected ? Connected : Idle, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
