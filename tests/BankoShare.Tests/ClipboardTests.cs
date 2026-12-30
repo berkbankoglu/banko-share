@@ -11,6 +11,21 @@ internal static class ClipboardTests
     public static async Task<int> Run()
     {
         var s = new Suite();
+        await s.TestAsync("A busy destination clipboard cannot report a successful paste", async () =>
+        {
+            using var a = Node.Create("A"); using var b = Node.Create("B");
+            await a.Network.PairAsync(b.Endpoint, b.Network.OpenPairing().Code, Timeout());
+            var writes = 0;
+            b.Network.TransferHandler = async (_, stream, token) =>
+                await ClipboardTransfer.ReceiveAsync(stream, _ => Path.GetTempPath(), null, token,
+                    item => Task.FromResult(item.Content.Text == "örnek" && ++writes > 1));
+            for (int i = 0; i < 2; i++)
+            {
+                var ok = await a.Network.TransferAsync(b.Id, (stream, token) =>
+                    ClipboardTransfer.SendAsync(stream, new ClipboardContent { Text = "örnek" }, null, [], null, token), Timeout());
+                T.Check(ok == (i == 1), "Delivery status mismatch");
+            }
+        });
         await s.TestAsync("Text, HTML, RTF, an image and a folder tree arrive intact over a separate connection", async () =>
         {
             using var a = Node.Create("A"); using var b = Node.Create("B");

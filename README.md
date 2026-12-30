@@ -37,7 +37,8 @@ Eşleştirme kalıcıdır. Sonraki açılışlarda iki uygulama birbirini bulup 
   - Masaüstünde bu bölüm hiçbir şey yapmaz: kanca kurmaz, bağlantı açmaz, giriş göndermez, başka programa bakmaz.
   - Yönetici onayı (UAC) ekranı güvenlik gereği dahil değildir.
 - **Pano ve dosyalar:** Kopyaladığınız şey imleçle birlikte diğer bilgisayara geçer; orada Ctrl+V ile yapıştırılır. İmleç geri gelince orada kopyalanan da buraya gelir.
-  - İmleç diğer bilgisayardayken orada kopyalanan metin ve resim hemen bu bilgisayara da gelir.
+  - Etkin kontrol oturumunda metin, resim ve paylaşımı açık dosyalar kopyalandığında aktarım başlar. Yeniden denemek için bağlı cihazın yanındaki **Panoyu gönder** düğmesine basın.
+  - Gezgin’den dosyayı Banko Share’de bağlı cihazın adına bırakın. Hedefte Ctrl+V kullanın veya Banko Share’de beliren dosya düğmesini klasöre sürükleyin. Ekran kenarından tek hareketle sürükleme desteklenmez.
   - Kontrol edilen bilgisayarın kendi faresi devreye girerse, oradaki pano da imlecin döndüğü bilgisayara gider.
   - Kopyalar Windows'un pano sıra numarasıyla izlenir; bir değişiklik bildirimi kaçsa bile kopya imleçle birlikte gider.
   - Metin, HTML, RTF ve resim desteklenir.

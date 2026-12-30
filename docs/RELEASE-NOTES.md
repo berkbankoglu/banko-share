@@ -1,4 +1,12 @@
-## Banko Share 0.6.4
+## Banko Share 0.6.5
+
+Her iki bilgisayarı da güncelleyin. Pano ve dosya paylaşımını iki tarafta açın.
+
+- Dosyayı veya klasörü bağlı bilgisayarın adına bırakın. Hedefte Ctrl+V ile yapıştırın veya gelen dosya düğmesini bir klasöre sürükleyin. Ekran kenarından kesintisiz sürükleme henüz yok.
+- Etkin kontrol oturumunda kopyalanan dosyaların aktarımı hemen başlar. Aynı panoyu tekrar göndermek için **Panoyu gönder** seçeneğini kullanın.
+- Alıcı panoya yazamadığında gönderici artık başarı bildirmez.
+
+## Önceki sürüm 0.6.4
 
 Bu sürüm, uzaktan kontrol sırasında pencere kapatırken yaşanan takılmayı ve imlecin bazı pencerelerde kaybolmasını giderir.
 

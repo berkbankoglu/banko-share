@@ -34,7 +34,25 @@ internal sealed class ClipboardSync : IDisposable
     private readonly HashSet<string> warnedOld = new(StringComparer.Ordinal);
 
     /// <summary>Why a hand-off happens: the pointer moved, something was copied mid-session, or a copy landed right after the pointer left.</summary>
-    private enum Trigger { Pointer, Copied, JustAfter, Forward }
+    private enum Trigger { Pointer, Copied, JustAfter, Forward, Manual, Drop }
+    public event Action<string[]>? FilesReady;
+    private readonly HashSet<string> dropping = new();
+
+    public void SendClipboard(string peer) => HandOff(peer, Trigger.Manual);
+
+    public async Task DropFiles(string peer, string[] paths)
+    {
+        var options = host.Controller.Options;
+        if (!options.ShareClipboard || !options.ShareFiles || host.Controller.PeerOnLogonScreen(peer))
+        { Status?.Invoke("Dosya göndermek için pano ve dosya paylaşımını açın ve hedefin kilidini kaldırın."); return; }
+        if (!dropping.Add(peer)) { Status?.Invoke("Önceki dosya aktarımının bitmesini bekleyin."); return; }
+        try
+        {
+            Status?.Invoke($"{PeerName(peer)} için dosyalar hazırlanıyor…");
+            await SendAsync(peer, new(null, null, null, null, paths), 0, Trigger.Drop, new());
+        }
+        finally { dropping.Remove(peer); }
+    }
 
     /// <summary>Short status for the status bar (UI thread).</summary>
     public event Action<string>? Status;
@@ -94,11 +112,11 @@ internal sealed class ClipboardSync : IDisposable
     {
         if (trigger == Trigger.Pointer) ledger.HandedOff(peer, Environment.TickCount64);
         var options = host.Controller.Options;
-        if (!options.ShareClipboard) return;
+        if (!options.ShareClipboard) { if (trigger == Trigger.Manual) Status?.Invoke("Önce pano paylaşımını açın."); return; }
         // Its sign-in or lock screen: only the logon-screen helper is there, and it takes no clipboard.
         if (host.Controller.PeerOnLogonScreen(peer)) return;
         var sequence = Sequence();
-        if (ledger.Has(peer, sequence)) return; // nothing new for this machine
+        if (trigger != Trigger.Manual && ledger.Has(peer, sequence)) return;
         var name = PeerName(peer);
         if (!Versions.AtLeast(host.Controller.PeerVersion(peer), 0, 5))
         {
@@ -117,11 +135,10 @@ internal sealed class ClipboardSync : IDisposable
                 return;
             }
             Diag.Write($"Pano gönderilmedi: {name}: {problem}");
-            ledger.Sending(peer, sequence); // nothing usable on this clipboard; do not try it again
+            if (trigger == Trigger.Manual) Status?.Invoke($"Pano gönderilemedi · {problem}");
             return;
         }
-        // Files can be large: mid-session they wait until the pointer actually goes there.
-        if (copied.Value.Paths != null && trigger == Trigger.Copied) return;
+        if (trigger == Trigger.Manual) Status?.Invoke($"{name} için pano hazırlanıyor…");
         ledger.Sending(peer, sequence);
         if (outgoing.Remove(peer, out var previous)) previous.Cancel();
         var cancel = new CancellationTokenSource();
@@ -146,7 +163,7 @@ internal sealed class ClipboardSync : IDisposable
                 Text = copied.Text, Html = copied.Html, Rtf = copied.Rtf, ImageLength = copied.Image?.Length ?? 0,
                 Roots = files?.Roots ?? [], Files = files?.Files ?? [], Folders = files?.Folders ?? []
             };
-            if (content.IsEmpty) return;
+            if (content.IsEmpty) { if (trigger != Trigger.Drop) ledger.Failed(peer, sequence); return; }
             var what = Describe(content);
             var big = content.TotalBytes > BigTransfer;
             if (big) Status?.Invoke($"{name} bilgisayarına {what} gönderiliyor…");
@@ -156,14 +173,23 @@ internal sealed class ClipboardSync : IDisposable
                 (stream, token) => ClipboardTransfer.SendAsync(stream, content, copied.Image, files?.Sources ?? [], progress, token), cancel.Token));
             var why = trigger switch { Trigger.Copied => "kopyalanınca", Trigger.JustAfter => "geçişten hemen sonra kopyalandı", Trigger.Forward => "aktarıldı", _ => "geçişte" };
             Diag.Write($"Pano gönderildi: {name}, {what} ({why}), {(DateTime.UtcNow - started).TotalMilliseconds:F0} ms{(accepted ? "" : ", reddedildi")}");
-            if (!accepted) Status?.Invoke($"{name} panoyu kabul etmedi; orada pano veya dosya paylaşımı kapalı ya da yeterli yer yok.");
+            if (!accepted)
+            {
+                if (trigger != Trigger.Drop) ledger.Failed(peer, sequence);
+                Status?.Invoke($"{name} panoya alamadı. Paylaşım ayarlarını ve disk alanını kontrol edip tekrar deneyin.");
+            }
+            else if (trigger is Trigger.Drop or Trigger.Manual || files != null)
+            {
+                Status?.Invoke($"{name} · {what} gönderildi. Hedefte Ctrl+V ile yapıştırın.");
+                if (big) Announce?.Invoke("Aktarım tamamlandı", $"{name} · {what}");
+            }
             else if (big) { Status?.Invoke($"{name} bilgisayarına {what} gönderildi."); Announce?.Invoke("Aktarım tamamlandı", $"{what} {name} bilgisayarına gönderildi."); }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { /* A newer copy replaced this one. */ }
         catch (Exception e)
         {
             // Every failure is logged, and the same copy is tried again the next time the pointer goes there.
-            ledger.Failed(peer, sequence);
+            if (trigger != Trigger.Drop) ledger.Failed(peer, sequence);
             Diag.Write($"Pano gönderilemedi: {name}: {e.GetType().Name}: {e.Message}");
             Status?.Invoke($"Pano {name} bilgisayarına gönderilemedi: {e.Message}");
         }
@@ -206,10 +232,9 @@ internal sealed class ClipboardSync : IDisposable
                 Directory.CreateDirectory(folder);
                 if (big) dispatcher.BeginInvoke(() => Status?.Invoke($"{name} bilgisayarından {Describe(content)} alınıyor…"));
                 return folder;
-            }, progress, token);
+            }, progress, token, async item => await dispatcher.InvokeAsync(() => Write(peer, name, item)));
             if (received == null) return;
             Diag.Write($"Pano alındı: {name}, {Describe(received.Content)}");
-            await dispatcher.InvokeAsync(() => Write(peer, name, received));
         }
         catch (Exception e)
         {
@@ -218,19 +243,21 @@ internal sealed class ClipboardSync : IDisposable
         }
     }
 
-    private void Write(string peer, string name, ReceivedClipboard received)
+    private bool Write(string peer, string name, ReceivedClipboard received)
     {
+        if (received.RootPaths.Length > 0) FilesReady?.Invoke(received.RootPaths);
         if (!ClipboardIO.Write(received))
         {
             Diag.Write($"Pano yazılamadı: {name} bilgisayarından geleni koyarken pano başka bir programda açıktı");
             Status?.Invoke("Pano şu an başka bir program tarafından kullanılıyor; gelen içerik konamadı.");
-            return;
+            return false;
         }
         // The sender already has this; it only goes on to other machines.
         ledger.Wrote(peer, Sequence());
         var c = received.Content;
         Status?.Invoke($"{name} bilgisayarından {Describe(c)} geldi · Ctrl+V ile yapıştırabilirsiniz.");
         if (c.Roots.Length > 0 && c.TotalBytes > BigTransfer) Announce?.Invoke("Dosyalar hazır", $"{name} bilgisayarından {Describe(c)} geldi. Ctrl+V ile yapıştırabilirsiniz.");
+        return true;
     }
 
     private static string Describe(ClipboardContent c)
@@ -268,9 +295,7 @@ internal sealed class ClipboardSync : IDisposable
     {
         var safe = new string([.. peerName.Select(ch => ClipboardContent.IsSafeName(ch.ToString()) ? ch : '_')]);
         var basePath = Path.Combine(ReceivedFolder, $"{DateTime.Now:yyyy-MM-dd HH.mm.ss} {safe}");
-        var path = basePath;
-        for (var n = 2; Directory.Exists(path); n++) path = $"{basePath} ({n})";
-        return path;
+        return $"{basePath} {Guid.NewGuid():N}";
     }
 
     /// <summary>Received copies older than three days are no longer on anyone's clipboard.</summary>

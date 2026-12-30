@@ -99,6 +99,12 @@ public partial class MainWindow : Window
             overlay = new PointerOverlay(() => (controller.ControlledByPeer != null, controller.ControllingPeer != null));
             host.Platform.Moved = overlay.Poke;
             clipboard = new ClipboardSync(host, this);
+            clipboard.FilesReady += paths =>
+            {
+                IncomingFiles.Tag = paths;
+                IncomingFiles.Content = $"Sürükle · {System.IO.Path.GetFileName(paths[0])}" + (paths.Length > 1 ? $" +{paths.Length - 1}" : "");
+                IncomingFiles.Visibility = Visibility.Visible;
+            };
             clipboard.Status += ShowNotice;
             clipboard.Announce += (title, text) => { if (!host.Suspended) tray.ShowNotice(title, text); };
             if (host.Warning != null) { WarningText.Text = host.Warning; WarningText.Visibility = Visibility.Visible; }
@@ -476,6 +482,18 @@ public partial class MainWindow : Window
         tray.Update(trayState, trayText, s.Options.SwitchingEnabled, s.ControllingName != null || s.ControlledByName != null, autostart);
     }
 
+    private Point? dragStart;
+    private void StartFileDrag(object sender, MouseButtonEventArgs e) => dragStart = e.GetPosition(this);
+    private void DragReceived(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || dragStart is not Point start || IncomingFiles.Tag is not string[] paths) return;
+        var delta = e.GetPosition(this) - start;
+        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        dragStart = null;
+        if (paths.Any(p => !File.Exists(p) && !Directory.Exists(p))) { ShowNotice("Dosyalar artık mevcut değil. Tekrar gönderin."); return; }
+        DragDrop.DoDragDrop(IncomingFiles, new DataObject(DataFormats.FileDrop, paths), DragDropEffects.Copy);
+    }
+
     private void RefreshPeers(ShareSnapshot s)
     {
         var signature = string.Join("|", s.Peers.Select(p => $"{p.Id}:{p.Name}:{p.Connected}:{p.Paused}:{p.Version}:{p.Address}:{p.LogonScreen}"));
@@ -494,6 +512,28 @@ public partial class MainWindow : Window
             remove.Click += RemovePeer_Click;
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
+            if (p.Connected && !p.LogonScreen && clipboard != null)
+            {
+                var send = new Button { Content = "Panoyu gönder", Style = (Style)FindResource("Secondary") };
+                send.Click += (_, _) => clipboard.SendClipboard(p.Id);
+                DockPanel.SetDock(send, Dock.Right);
+                row.Children.Add(send);
+                row.Background = Brushes.Transparent;
+                row.AllowDrop = true;
+                row.PreviewDragOver += (_, e) =>
+                {
+                    e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+                    e.Handled = true;
+                };
+                row.PreviewDrop += async (_, e) =>
+                {
+                    e.Handled = true;
+                    e.Effects = DragDropEffects.None;
+                    if (!e.AllowedEffects.HasFlag(DragDropEffects.Copy) || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+                    e.Effects = DragDropEffects.Copy;
+                    await clipboard.DropFiles(p.Id, paths);
+                };
+            }
             row.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = p.Connected ? Connected : Idle, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center });
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = p.Name, FontWeight = FontWeights.SemiBold });

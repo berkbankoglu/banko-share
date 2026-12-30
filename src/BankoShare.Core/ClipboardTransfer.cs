@@ -198,7 +198,7 @@ public static class ClipboardTransfer
     /// machine's temp path when there are none), or null to refuse. A failed transfer deletes its folder.
     /// </summary>
     public static async Task<ReceivedClipboard?> ReceiveAsync(Stream stream, Func<ClipboardContent, string?> accept, IProgress<long>? progress,
-        CancellationToken token)
+        CancellationToken token, Func<ReceivedClipboard, Task<bool>>? deliver = null)
     {
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
         idle.CancelAfter(IdleTimeout);
@@ -217,6 +217,7 @@ public static class ClipboardTransfer
         await stream.WriteAsync(new[] { Accepted }, idle.Token);
         await stream.FlushAsync(idle.Token);
         var root = Path.GetFullPath(folder);
+        var complete = false;
         try
         {
             byte[]? image = null;
@@ -245,13 +246,16 @@ public static class ClipboardTransfer
                     progress?.Report(done);
                 }
             }
-            await stream.WriteAsync(new[] { Done }, idle.Token);
+            var result = new ReceivedClipboard(content, image, content.Roots.Length > 0 ? root : null);
+            complete = true;
+            var delivered = deliver == null || await deliver(result);
+            await stream.WriteAsync(new[] { delivered ? Done : Refused }, idle.Token);
             await stream.FlushAsync(idle.Token);
-            return new ReceivedClipboard(content, image, content.Roots.Length > 0 ? root : null);
+            return result;
         }
         catch
         {
-            if (content.Roots.Length > 0) try { Directory.Delete(root, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (!complete && content.Roots.Length > 0) try { Directory.Delete(root, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             throw;
         }
     }
