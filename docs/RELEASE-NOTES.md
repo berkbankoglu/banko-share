@@ -1,3 +1,7 @@
+## Banko Share 0.6.6
+
+Windows'un dosya yolu yerine içerik akışı verdiği dosyaları kopyalarken veya bağlı cihazın adına bırakırken FileGroupDescriptorW ve FileContents desteği eklendi. Kaynak okunamazsa durum alanında uyarı görünür. Büyük sanal dosyalar hazırlanırken arayüz bekleyebilir.
+
 ## Banko Share 0.6.5
 
 Her iki bilgisayarı da güncelleyin. Pano ve dosya paylaşımını iki tarafta açın.

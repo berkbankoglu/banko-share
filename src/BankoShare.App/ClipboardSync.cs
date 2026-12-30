@@ -105,7 +105,7 @@ internal sealed class ClipboardSync : IDisposable
     private void HandOff(string peer, Trigger trigger, bool retry = true)
     {
         try { TryHandOff(peer, trigger, retry); }
-        catch (Exception e) { Diag.Write($"Pano okunamadı: {e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { Diag.Write($"Pano okunamadı: {e.GetType().Name}"); Status?.Invoke("Kaynak dosya okunamadı. Önce yerel bir klasöre çıkarıp yeniden deneyin."); }
     }
 
     private void TryHandOff(string peer, Trigger trigger, bool retry)
@@ -197,6 +197,7 @@ internal sealed class ClipboardSync : IDisposable
         {
             if (outgoing.TryGetValue(peer, out var current) && current == cancel) outgoing.Remove(peer);
             cancel.Dispose();
+            copied.Staged?.Dispose();
         }
     }
 

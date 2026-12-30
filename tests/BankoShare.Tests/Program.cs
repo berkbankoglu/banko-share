@@ -5,6 +5,7 @@
 }
 
 var passed = 0;
+if (OperatingSystem.IsWindows()) { VirtualSource.Verify(); passed++; Console.WriteLine("PASS virtual files via HGLOBAL and IStream"); }
 passed += await ProtocolTests.Run();
 passed += LayoutTests.Run();
 passed += SwitchEngineTests.Run();

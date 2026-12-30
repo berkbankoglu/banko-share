@@ -11,6 +11,7 @@ namespace BankoShare.App;
 /// <summary>What was on this machine's clipboard: text formats, an image (PNG) and/or copied paths.</summary>
 internal readonly record struct CopiedClipboard(string? Text, string? Html, string? Rtf, byte[]? Image, string[]? Paths)
 {
+    public VirtualFiles? Staged { get; init; }
     public bool IsEmpty => Text == null && Html == null && Rtf == null && Image == null && Paths == null;
 }
 
@@ -19,6 +20,12 @@ internal static class ClipboardIO
 {
     /// <summary>Another program kept the clipboard open; worth another try in a moment.</summary>
     public const string Busy = "pano başka bir programda açık";
+    [DllImport("ole32.dll", PreserveSig = false)]
+    private static extern void OleGetClipboard(out System.Runtime.InteropServices.ComTypes.IDataObject source);
+
+    public static VirtualFiles Stage(System.Runtime.InteropServices.ComTypes.IDataObject source) =>
+        VirtualFiles.Read(source, unchecked((short)DataFormats.GetDataFormat("FileGroupDescriptorW").Id),
+            unchecked((short)DataFormats.GetDataFormat("FileContents").Id));
 
     /// <param name="problem">Why nothing came back: <see cref="Busy"/>, or the formats on the clipboard when none is supported (names only, never content).</param>
     public static CopiedClipboard? Read(bool includeFiles, out string? problem)
@@ -38,6 +45,12 @@ internal static class ClipboardIO
         if (includeFiles)
             try { paths = data.GetDataPresent(DataFormats.FileDrop) ? data.GetData(DataFormats.FileDrop) as string[] : null; }
             catch (Exception e) when (e is COMException or ExternalException or InvalidOperationException) { }
+        if (includeFiles && paths is not { Length: > 0 } && data.GetDataPresent("FileGroupDescriptorW", false))
+        {
+            OleGetClipboard(out var source);
+            var staged = Stage(source);
+            return new CopiedClipboard(null, null, null, null, staged.Paths) { Staged = staged };
+        }
         byte[]? image = null;
         if (paths == null)
             try { if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } bitmap) image = EncodePng(bitmap); }
